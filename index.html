@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игра Домики</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        body { 
+            background: #121212; 
+            color: #ffffff; 
+            font-family: 'Arial', sans-serif; 
+            text-align: center; 
+            padding: 10px; 
+            margin: 0;
+            box-sizing: border-box;
+        }
+        .header {
+            font-size: 24px;
+            font-weight: bold;
+            color: #00bcd4;
+            margin-top: 15px;
+            margin-bottom: 5px;
+            text-shadow: 0 0 10px rgba(0, 188, 212, 0.5);
+        }
+        .subheader {
+            font-size: 14px;
+            color: #888;
+            margin-bottom: 20px;
+        }
+        .stats-container {
+            background: #1e1e1e;
+            border-radius: 12px;
+            padding: 15px;
+            max-width: 320px;
+            margin: 0 auto 20px auto;
+            border: 1px solid #333;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+        }
+        .stat-item {
+            display: flex;
+            flex-direction: column;
+        }
+        .stat-label {
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 5px;
+        }
+        .stat-value {
+            font-size: 20px;
+            font-weight: bold;
+            color: #8bc34a;
+        }
+        .grid { 
+            display: grid; 
+            grid-template-columns: repeat(3, 1fr); 
+            gap: 12px; 
+            margin: 15px auto; 
+            max-width: 320px; 
+        }
+        .house { 
+            background: #1e1e1e; 
+            padding: 25px 10px; 
+            font-size: 36px; 
+            border-radius: 16px; 
+            cursor: pointer; 
+            transition: transform 0.1s ease, background 0.2s ease; 
+            border: 1px solid #2d2d2d;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            user-select: none;
+        }
+        .house:active { 
+            transform: scale(0.92); 
+            background: #2a2a2a;
+        }
+        .btn-container {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 25px;
+        }
+        .btn { 
+            background: #00bcd4; 
+            border: none; 
+            padding: 12px 24px; 
+            color: white; 
+            font-weight: bold;
+            font-size: 14px;
+            border-radius: 10px; 
+            cursor: pointer; 
+            transition: background 0.2s, transform 0.1s;
+            box-shadow: 0 4px 10px rgba(0, 188, 212, 0.3);
+        }
+        .btn:active {
+            transform: scale(0.95);
+        }
+        .btn-withdraw {
+            background: #8bc34a;
+            box-shadow: 0 4px 10px rgba(139, 195, 74, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">🏰 Домики и Сокровища</div>
+    <div class="subheader">Испытай удачу и найди множитель до x50!</div>
+
+    <div class="stats-container">
+        <div class="stat-item">
+            <span class="stat-label">💰 Баланс Монет</span>
+            <span class="stat-value" id="coins">0</span>
+        </div>
+        <div class="stat-item">
+            <span class="stat-label">⛏️ Ставка</span>
+            <span class="stat-value" style="color: #00bcd4;">10</span>
+        </div>
+    </div>
+
+    <div class="grid" id="grid">
+        <div class="house" onclick="dig(this)">🏠</div>
+        <div class="house" onclick="dig(this)">🏠</div>
+        <div class="house" onclick="dig(this)">🏠</div>
+        <div class="house" onclick="dig(this)">🏠</div>
+        <div class="house" onclick="dig(this)">🏠</div>
+        <div class="house" onclick="dig(this)">🏠</div>
+        <div class="house" onclick="dig(this)">🏠</div>
+        <div class="house" onclick="dig(this)">🏠</div>
+        <div class="house" onclick="dig(this)">🏠</div>
+    </div>
+
+    <div class="btn-container">
+        <button class="btn" onclick="openDeposit()">💰 Пополнить</button>
+        <button class="btn btn-withdraw" onclick="openWithdraw()">💳 Вывод</button>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand(); // Открываем WebApp на весь экран
+
+        let userId = tg.initDataUnsafe.user ? tg.initDataUnsafe.user.id : 7571098290;
+        let username = tg.initDataUnsafe.user ? tg.initDataUnsafe.user.username : "Игрок";
+        let coins = 0;
+
+        async function updateData() {
+            try {
+                const res = await fetch(`/api/user/${userId}?username=${username}`);
+                const data = await res.json();
+                coins = data.coins;
+                document.getElementById('coins').innerText = Math.floor(coins);
+            } catch (e) {
+                console.error("Ошибка обновления данных:", e);
+            }
+        }
+
+        async function dig(element) {
+            const bet = 10;
+            if (coins < bet) {
+                tg.HapticFeedback.notificationOccurred('error');
+                return tg.showAlert("❌ Недостаточно монет для раскопки! Пожалуйста, пополните баланс.");
+            }
+
+            // Эффект нажатия
+            element.style.transform = 'scale(0.85)';
+            setTimeout(() => element.style.transform = 'none', 100);
+
+            try {
+                const res = await fetch('/api/dig', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({user_id: userId, bet: bet})
+                });
+                const data = await res.json();
+                
+                if (data.multiplier > 0) {
+                    tg.HapticFeedback.notificationOccurred('success');
+                    tg.showAlert(`🎉 Победа! Под домиком найден сундук x${data.multiplier}!\nЗачислено: +${data.win_amount} монет!`);
+                } else {
+                    tg.HapticFeedback.notificationOccurred('warning');
+                    tg.showAlert(`💨 Увы! В этом домике оказалось пусто...`);
+                }
+                updateData();
+            } catch (e) {
+                console.error("Ошибка при раскопке:", e);
+            }
+        }
+
+        function openDeposit() {
+            tg.showConfirm("Хотите пополнить баланс?\n\nДля пополнения напишите администратору в боте. Курс: 1 TON = 1000 монет / 100 Stars = 1000 монет.");
+        }
+
+        function openWithdraw() {
+            tg.showConfirm("Хотите заказать вывод?\n\nДля вывода монет на кошелек TON / Stars, оформите заявку через меню бота.");
+        }
+
+        updateData();
+    </script>
+</body>
+</html>
